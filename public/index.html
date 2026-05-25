@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CrowdCart — Offer Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<style>
+/* ═══════ CSS VARIABLES ═══════ */
+:root {
+  --bg:#0a0a0f; --bg2:#111118; --bg3:#16161f;
+  --surface:#1c1c28; --surface2:#222233;
+  --border:#2a2a3e; --border2:#363655;
+  --accent:#ff6b35; --accent2:#ff8c5a; --accent-glow:rgba(255,107,53,.25);
+  --purple:#7c3aed; --purple2:#9d5cf6; --blue:#3b82f6;
+  --green:#10b981; --yellow:#f59e0b; --red:#ef4444;
+  --text:#f0f0f8; --text2:#9090a8; --text3:#5a5a78;
+  --radius:16px; --radius-sm:8px; --radius-lg:24px;
+  --shadow:0 8px 32px rgba(0,0,0,.4);
+  --shadow-lg:0 24px 64px rgba(0,0,0,.6);
+  --font-display:'Syne',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+  --font-mono:'Space Grotesk',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.6;min-height:100vh;overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+button{cursor:pointer;border:none;outline:none}
+input,select{outline:none;border:none;background:none}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+ 
+/* ═══════ NAVBAR ═══════ */
+.navbar{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(10,10,15,.9);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);transition:box-shadow .3s}
+.nav-inner{max-width:1400px;margin:0 auto;padding:0 24px;height:68px;display:flex;align-items:center;gap:24px}
+.logo{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-weight:800;font-size:20px;white-space:nowrap}
+.logo-icon{font-size:22px}
+.logo-sub{font-size:10px;font-weight:500;color:var(--accent);background:rgba(255,107,53,.12);padding:2px 6px;border-radius:4px;letter-spacing:.05em;text-transform:uppercase}
+.nav-links{display:flex;gap:4px;margin:0 auto}
+.nav-link{padding:6px 14px;border-radius:var(--radius-sm);font-size:14px;font-weight:500;color:var(--text2);transition:all .2s;cursor:pointer}
+.nav-link:hover,.nav-link.active{color:var(--text);background:var(--surface)}
+.nav-actions{display:flex;align-items:center;gap:12px}
+.search-bar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:40px;padding:8px 16px;transition:border-color .2s}
+.search-bar:focus-within{border-color:var(--accent)}
+.search-bar input{width:180px;font-size:14px;font-family:var(--font-body);color:var(--text)}
+.search-bar input::placeholder{color:var(--text3)}
+.btn-nav-dash{display:flex;align-items:center;gap:6px;background:var(--accent);color:#fff;padding:8px 18px;border-radius:40px;font-size:14px;font-weight:600;font-family:var(--font-body);transition:all .2s}
+.btn-nav-dash:hover{background:var(--accent2);transform:translateY(-1px)}
+.dot-pulse{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.9;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:.9;transform:scale(1)}50%{opacity:.5;transform:scale(.7)}}
+ 
+/* ═══════ PAGES ═══════ */
+#app{padding-top:68px}
+.page{display:none;animation:fadeIn .4s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+ 
+/* ═══════ HERO ═══════ */
+.hero{min-height:92vh;display:flex;align-items:center;position:relative;overflow:hidden;padding:80px 24px 60px}
+.hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 60% 40%,rgba(124,58,237,.08) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 20% 70%,rgba(255,107,53,.06) 0%,transparent 60%)}
+.hero-orb{position:absolute;border-radius:50%;filter:blur(60px);pointer-events:none}
+.orb1{width:400px;height:400px;background:rgba(124,58,237,.15);top:-100px;right:20%;animation:orb1 8s ease-in-out infinite}
+.orb2{width:300px;height:300px;background:rgba(255,107,53,.1);bottom:10%;right:10%;animation:orb2 10s ease-in-out infinite}
+.orb3{width:250px;height:250px;background:rgba(59,130,246,.08);top:30%;left:5%;animation:orb3 12s ease-in-out infinite}
+@keyframes orb1{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,-20px)}}
+@keyframes orb2{0%,100%{transform:translate(0,0)}50%{transform:translate(-20px,30px)}}
+@keyframes orb3{0%,100%{transform:translate(0,0)}50%{transform:translate(15px,15px)}}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:60px 60px;opacity:.2;mask-image:radial-gradient(ellipse 70% 70% at 50% 50%,black 30%,transparent 80%)}
+.hero-content{max-width:580px;position:relative;z-index:1;padding-left:max(0px,calc((100vw - 1200px)/2))}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.2);color:var(--accent2);padding:6px 14px;border-radius:40px;font-size:13px;font-weight:500;margin-bottom:24px}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+.hero-title{font-family:var(--font-display);font-size:clamp(42px,5.5vw,72px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin-bottom:20px}
+.gradient-text{background:linear-gradient(135deg,var(--accent) 0%,var(--purple2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-desc{font-size:17px;color:var(--text2);line-height:1.7;max-width:500px;margin-bottom:36px}
+.hero-actions{display:flex;gap:12px;margin-bottom:48px;flex-wrap:wrap}
+.hero-stats{display:flex;align-items:center;gap:24px}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat-num{font-family:var(--font-display);font-size:22px;font-weight:700}
+.stat-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em}
+.stat-divider{width:1px;height:36px;background:var(--border)}
+.hero-visual{position:absolute;right:max(24px,calc((100vw - 1200px)/2));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:16px;z-index:1}
+.deal-card-float{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 22px;min-width:260px;animation:floatCard 6s ease-in-out infinite;backdrop-filter:blur(10px)}
+.deal-card-float2{animation-delay:-2s}
+.deal-card-float3{animation-delay:-4s}
+@keyframes floatCard{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.dcf-product{font-weight:600;font-size:14px;margin-bottom:12px}
+.dcf-progress-wrap{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-bottom:8px}
+.dcf-progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--purple2));border-radius:3px}
+.dcf-info{font-size:12px;color:var(--text2)}
+ 
+/* ═══════ BUTTONS ═══════ */
+.btn-primary{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;padding:12px 24px;border-radius:40px;font-size:15px;font-weight:600;font-family:var(--font-body);transition:all .25s;box-shadow:0 4px 20px rgba(255,107,53,.3);cursor:pointer}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,107,53,.4)}
+.btn-outline{display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--text);border:1px solid var(--border2);padding:12px 24px;border-radius:40px;font-size:15px;font-weight:500;font-family:var(--font-body);transition:all .25s;cursor:pointer}
+.btn-outline:hover{background:var(--surface);border-color:var(--text2)}
+.btn-sm{padding:8px 16px;font-size:13px}
+.btn-full{width:100%;justify-content:center}
+.btn-arrow{transition:transform .2s}
+.btn-primary:hover .btn-arrow{transform:translateX(4px)}
+ 
+/* ═══════ SECTIONS ═══════ */
+.section-container{max-width:1200px;margin:0 auto;padding:0 24px}
+.section-header{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:40px}
+.section-tag{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);background:rgba(255,107,53,.1);padding:4px 10px;border-radius:4px;font-weight:600}
+.section-title{font-family:var(--font-display);font-size:32px;font-weight:800;letter-spacing:-.01em}
+.section-sub{color:var(--text2);font-size:15px;flex:0 0 100%}
+.section-cta{margin-left:auto;color:var(--accent);font-weight:500;font-size:14px;cursor:pointer}
+.section-cta:hover{color:var(--accent2)}
+ 
+/* ═══════ HOW IT WORKS ═══════ */
+.how-it-works{padding:100px 0;background:linear-gradient(180deg,transparent,var(--bg2) 30%,var(--bg2) 70%,transparent)}
+.steps-grid{display:flex;align-items:center;justify-content:center;gap:0}
+.step-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:40px 32px;text-align:center;flex:1;max-width:280px;position:relative;transition:all .3s}
+.step-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:0 20px 50px rgba(255,107,53,.1)}
+.step-num{position:absolute;top:-14px;left:24px;font-family:var(--font-display);font-size:12px;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--accent);padding:2px 8px;border-radius:4px}
+.step-icon{font-size:40px;margin-bottom:16px}
+.step-card h3{font-family:var(--font-display);font-size:18px;font-weight:700;margin-bottom:10px}
+.step-card p{font-size:14px;color:var(--text2);line-height:1.6}
+.step-arrow{font-size:28px;color:var(--border2);padding:0 16px;flex-shrink:0}
+.featured-section{padding:80px 0}
+.categories-section{padding:60px 0 100px}
+ 
+/* ═══════ PRODUCTS GRID ═══════ */
+.products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+.products-grid.list-view{grid-template-columns:1fr}
+.product-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:all .3s;cursor:pointer;position:relative}
+.product-card:hover{border-color:var(--border2);transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+.card-image{width:100%;height:200px;display:flex;align-items:center;justify-content:center;font-size:72px;position:relative;overflow:hidden}
+.card-badge{position:absolute;top:12px;left:12px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:4px}
+.card-discount-badge{position:absolute;top:12px;right:12px;background:var(--green);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:6px}
+.card-body{padding:18px}
+.card-category{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:6px;font-weight:500}
+.card-name{font-family:var(--font-display);font-size:16px;font-weight:700;line-height:1.3;margin-bottom:10px}
+.card-rating{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+.stars{color:var(--yellow);font-size:13px;letter-spacing:1px}
+.rating-num{font-size:13px;font-weight:600}
+.review-count{font-size:12px;color:var(--text3)}
+.card-pricing{display:flex;align-items:baseline;gap:8px;margin-bottom:16px}
+.deal-price{font-family:var(--font-display);font-size:20px;font-weight:700}
+.orig-price{font-size:13px;color:var(--text3);text-decoration:line-through}
+.progress-section{margin-bottom:16px}
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:6px}
+.progress-count{font-weight:600;color:var(--text)}
+.progress-track{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--purple2));transition:width 1s ease}
+.progress-fill.complete{background:linear-gradient(90deg,var(--green),#34d399)}
+.card-footer{display:flex;align-items:center;gap:8px}
+.btn-join{flex:1;background:var(--accent);color:#fff;padding:10px;border-radius:10px;font-size:13px;font-weight:600;font-family:var(--font-body);transition:all .2s;cursor:pointer}
+.btn-join:hover{background:var(--accent2)}
+.btn-join.completed{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3)}
+.deal-target{font-size:11px;color:var(--text3);text-align:center;line-height:1.3}
+ 
+/* List view */
+.list-view .product-card{display:flex}
+.list-view .card-image{width:160px;height:160px;flex-shrink:0}
+.list-view .card-body{flex:1;display:flex;gap:20px;align-items:center}
+.list-view .card-main{flex:1}
+.list-view .card-footer{flex-direction:column;min-width:130px;align-items:stretch}
+ 
+/* ═══════ CATEGORIES ═══════ */
+.categories-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.category-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px 16px;text-align:center;cursor:pointer;transition:all .25s}
+.category-card:hover{border-color:var(--accent);background:rgba(255,107,53,.05);transform:translateY(-3px)}
+.cat-emoji{font-size:36px;margin-bottom:10px}
+.cat-name{font-size:13px;font-weight:600;color:var(--text2)}
+.cat-count{font-size:11px;color:var(--text3);margin-top:3px}
+ 
+/* ═══════ PAGE HEADER ═══════ */
+.page-header-bar{background:var(--bg2);border-bottom:1px solid var(--border);padding:40px 0 32px}
+.page-title{font-family:var(--font-display);font-size:36px;font-weight:800;margin-bottom:8px;letter-spacing:-.02em}
+.page-subtitle{color:var(--text2);font-size:15px}
+ 
+/* ═══════ PRODUCTS PAGE ═══════ */
+.products-page-layout{display:flex;gap:32px;padding:40px 24px;align-items:flex-start}
+.filter-sidebar{width:220px;flex-shrink:0;position:sticky;top:88px}
+.products-main{flex:1;min-width:0}
+.filter-block{margin-bottom:32px}
+.filter-heading{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:600;margin-bottom:12px}
+.filter-list{display:flex;flex-direction:column;gap:4px}
+.filter-btn{text-align:left;padding:8px 12px;border-radius:var(--radius-sm);font-size:13px;font-family:var(--font-body);color:var(--text2);background:none;transition:all .15s;cursor:pointer}
+.filter-btn:hover{background:var(--surface);color:var(--text)}
+.filter-btn.active{background:rgba(255,107,53,.12);color:var(--accent);font-weight:600}
+.filter-select{width:100%;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:13px;font-family:var(--font-body)}
+.products-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.product-count{font-size:14px;color:var(--text2)}
+.view-toggle{display:flex;gap:4px}
+.view-btn{width:34px;height:34px;border-radius:8px;font-size:16px;background:var(--surface);border:1px solid var(--border);color:var(--text2);transition:all .15s;cursor:pointer}
+.view-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.loading-skeleton{background:linear-gradient(90deg,var(--surface) 25%,var(--surface2) 50%,var(--surface) 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:var(--radius-lg);height:360px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+ 
+/* ═══════ MODAL ═══════ */
+.modal-overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-overlay.active{opacity:1;pointer-events:all}
+.modal-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:36px;max-width:500px;width:100%;position:relative;max-height:90vh;overflow-y:auto;transform:scale(.95);transition:transform .3s;box-shadow:var(--shadow-lg)}
+.modal-overlay.active .modal-card{transform:scale(1)}
+.modal-close{position:absolute;top:16px;right:16px;background:var(--surface2);color:var(--text2);width:32px;height:32px;border-radius:8px;font-size:14px;transition:all .2s;cursor:pointer}
+.modal-close:hover{background:var(--border2);color:var(--text)}
+.modal-header{display:flex;gap:20px;align-items:flex-start;margin-bottom:24px}
+.modal-product-img{width:80px;height:80px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:40px;flex-shrink:0}
+.modal-product-cat{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:4px}
+.modal-product-name{font-family:var(--font-display);font-size:18px;font-weight:700;margin-bottom:8px}
+.modal-pricing{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.modal-deal-price{font-family:var(--font-display);font-size:22px;font-weight:800}
+.modal-orig-price{font-size:14px;color:var(--text3);text-decoration:line-through}
+.modal-discount-badge{background:rgba(16,185,129,.15);color:var(--green);padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700}
+.modal-progress-section{background:var(--bg2);border-radius:12px;padding:20px;margin-bottom:24px}
+.modal-progress-label{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:10px}
+.modal-progress-track{height:10px;background:var(--bg3);border-radius:5px;overflow:hidden;margin-bottom:10px}
+.modal-progress-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--accent),var(--purple2));transition:width 1s ease}
+.modal-progress-hint{font-size:12px;color:var(--text2)}
+.modal-form-title{font-family:var(--font-display);font-size:18px;font-weight:700;margin-bottom:20px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:500;color:var(--text2);margin-bottom:6px}
+.required-note{color:var(--text3);font-size:11px;font-weight:400}
+.form-input{width:100%;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:15px;font-family:var(--font-body);transition:border-color .2s}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--text3)}
+.form-hint{font-size:11px;color:var(--text3);margin-top:5px}
+.join-error{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:#f87171;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none}
+.modal-success{text-align:center;padding:20px 0}
+.success-icon{font-size:56px;margin-bottom:16px}
+.modal-success h3{font-family:var(--font-display);font-size:24px;font-weight:800;margin-bottom:10px}
+.modal-success p{color:var(--text2);margin-bottom:24px;line-height:1.6}
+.success-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+ 
+/* ═══════ DASHBOARD ═══════ */
+.dashboard-lookup{padding:60px 0;display:flex;justify-content:center}
+.lookup-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:48px 40px;max-width:480px;width:100%;text-align:center}
+.lookup-icon{font-size:48px;margin-bottom:16px}
+.lookup-card h2{font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:8px}
+.lookup-card p{color:var(--text2);font-size:14px;margin-bottom:24px}
+.lookup-form{display:flex;gap:10px}
+.dash-input{flex:1;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font-body);transition:border-color .2s}
+.dash-input:focus{border-color:var(--accent)}
+.dash-error{color:#f87171;font-size:13px;margin-top:12px;min-height:20px}
+.dashboard-content{padding-bottom:80px}
+.dash-user-header{display:flex;align-items:center;gap:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px 28px;margin-bottom:32px;flex-wrap:wrap}
+.dash-user-avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--purple2));display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:22px;font-weight:700;color:#fff;flex-shrink:0}
+.dash-user-header h2{font-family:var(--font-display);font-size:20px;font-weight:700;margin-bottom:2px}
+.dash-user-email{font-size:13px;color:var(--text2)}
+.dash-user-header .btn-outline{margin-left:auto}
+.dash-stats-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:40px}
+.dash-stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px}
+.dash-stat-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.dash-stat-val{font-family:var(--font-display);font-size:28px;font-weight:800}
+.dash-stat-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.dash-section-title{font-family:var(--font-display);font-size:20px;font-weight:700;margin-bottom:20px}
+.dash-deals-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.dash-deal-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:22px;position:relative;transition:all .3s}
+.dash-deal-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.dash-deal-card.unlocked{border-color:rgba(16,185,129,.3)}
+.ddc-header{display:flex;gap:14px;align-items:flex-start;margin-bottom:16px}
+.ddc-img{width:56px;height:56px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+.ddc-cat{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:3px}
+.ddc-name{font-weight:700;font-size:14px;line-height:1.3}
+.ddc-joined{font-size:11px;color:var(--text3);margin-top:4px}
+.ddc-pricing{display:flex;align-items:baseline;gap:8px;margin-bottom:14px}
+.ddc-deal-price{font-family:var(--font-display);font-size:20px;font-weight:700}
+.ddc-orig{font-size:12px;color:var(--text3);text-decoration:line-through}
+.ddc-discount{font-size:12px;font-weight:700;color:var(--green)}
+.ddc-progress{margin-bottom:14px}
+.ddc-progress-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:5px}
+.ddc-progress-track{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.ddc-progress-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--purple2))}
+.ddc-progress-fill.complete{background:linear-gradient(90deg,var(--green),#34d399)}
+.ddc-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:4px 10px;border-radius:4px}
+.ddc-status.active{background:rgba(245,158,11,.1);color:var(--yellow)}
+.ddc-status.unlocked{background:rgba(16,185,129,.12);color:var(--green)}
+.dash-empty{grid-column:1/-1;text-align:center;padding:60px;color:var(--text2)}
+.dash-empty .empty-icon{font-size:48px;margin-bottom:12px}
+ 
+/* ═══════ TOAST ═══════ */
+.toast{position:fixed;bottom:32px;right:32px;z-index:3000;background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:var(--shadow);transform:translateY(20px);opacity:0;transition:all .3s;pointer-events:none;max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.success{border-color:rgba(16,185,129,.4);color:#34d399}
+.toast.error{border-color:rgba(239,68,68,.4);color:#f87171}
+ 
+/* ═══════ FOOTER ═══════ */
+.footer{background:var(--bg2);border-top:1px solid var(--border);padding:48px 24px;text-align:center}
+.footer-logo{font-family:var(--font-display);font-size:22px;font-weight:800;margin-bottom:8px}
+.footer-tagline{color:var(--text2);font-size:14px;margin-bottom:8px}
+.footer-copy{color:var(--text3);font-size:13px}
+ 
+/* ═══════ BG GRADIENTS ═══════ */
+.bg-headphone1{background:linear-gradient(135deg,#1a1025,#2d1b4e)}
+.bg-headphone2{background:linear-gradient(135deg,#0f1a2e,#1a2d4e)}
+.bg-headphone3{background:linear-gradient(135deg,#1a0f25,#2e1a40)}
+.bg-earpod1{background:linear-gradient(135deg,#1a1a1a,#2a2a2a)}
+.bg-earpod2{background:linear-gradient(135deg,#0a1a1a,#0f2d2d)}
+.bg-watch1{background:linear-gradient(135deg,#0f1f0f,#1a3320)}
+.bg-watch2{background:linear-gradient(135deg,#1f1000,#3d2200)}
+.bg-watch3{background:linear-gradient(135deg,#001a1f,#002d3d)}
+.bg-cricket1{background:linear-gradient(135deg,#1a1000,#2d1e00)}
+.bg-cricket2{background:linear-gradient(135deg,#001a00,#003300)}
+.bg-bottle1{background:linear-gradient(135deg,#001a1a,#00332e)}
+.bg-bottle2{background:linear-gradient(135deg,#001a2d,#00334d)}
+.bg-dumbbell1{background:linear-gradient(135deg,#1a1a00,#333300)}
+.bg-shoes1{background:linear-gradient(135deg,#1a000f,#2d001a)}
+.bg-badminton1{background:linear-gradient(135deg,#001a1a,#002828)}
+.bg-protein1{background:linear-gradient(135deg,#1a0000,#330000)}
+ 
+/* ═══════ RESPONSIVE ═══════ */
+@media(max-width:1000px){
+  .hero-visual{display:none}
+  .hero-content{max-width:100%;padding-left:0}
+}
+@media(max-width:900px){
+  .products-page-layout{flex-direction:column}
+  .filter-sidebar{width:100%;position:static}
+  .filter-list{flex-direction:row;flex-wrap:wrap}
+  .steps-grid{flex-direction:column;gap:16px}
+  .step-arrow{transform:rotate(90deg)}
+  .step-card{max-width:100%}
+  .lookup-form{flex-direction:column}
+}
+@media(max-width:600px){
+  .nav-links{display:none}
+  .search-bar{display:none}
+  .hero-title{font-size:36px}
+  .modal-card{padding:24px 20px}
+}
+/* ═══════ DB LOADING SCREEN ═══════ */
+#db-loading{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+.db-spinner{width:48px;height:48px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#db-loading p{color:var(--text2);font-family:var(--font-display);font-size:16px}
+</style>
+</head>
+<body>
+ 
+<!-- DB Loading Screen -->
+<div id="db-loading">
+  <div class="logo" style="font-size:28px;margin-bottom:8px"><span class="logo-icon">⚡</span> CrowdCart</div>
+  <div class="db-spinner"></div>
+  <p>Initialising database…</p>
+</div>
+ 
+<!-- NAVBAR -->
+<header class="navbar" id="navbar">
+  <div class="nav-inner">
+    <div class="logo" onclick="showPage('home')" style="cursor:pointer">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">CrowdCart</span>
+      <span class="logo-sub">Offer Engine</span>
+    </div>
+    <nav class="nav-links">
+      <span class="nav-link active" data-page="home" onclick="showPage('home')">Home</span>
+      <span class="nav-link" data-page="products" onclick="showPage('products')">All Deals</span>
+      <span class="nav-link" data-page="dashboard" onclick="showPage('dashboard')">My Deals</span>
+    </nav>
+    <div class="nav-actions">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search products…" oninput="handleSearch(this.value)"/>
+      </div>
+      <button class="btn-nav-dash" onclick="showPage('dashboard')">
+        <span>Dashboard</span>
+        <span class="dot-pulse"></span>
+      </button>
+    </div>
+  </div>
+</header>
+ 
+<div id="app">
+ 
+  <!-- ══ HOME PAGE ══ -->
+  <div id="page-home" class="page active">
+    <section class="hero">
+      <div class="hero-bg">
+        <div class="hero-orb orb1"></div>
+        <div class="hero-orb orb2"></div>
+        <div class="hero-orb orb3"></div>
+        <div class="hero-grid"></div>
+      </div>
+      <div class="hero-content">
+        <div class="hero-badge"><span class="badge-dot"></span>Group Buying Made Powerful</div>
+        <h1 class="hero-title">Join the Crowd.<br/><span class="gradient-text">Unlock Deals.</span></h1>
+        <p class="hero-desc">When enough people join a deal together, everyone wins massive discounts. The more who join — the bigger the savings. No fake emails. Real rewards.</p>
+        <div class="hero-actions">
+          <button class="btn-primary" onclick="showPage('products')">Explore All Deals <span class="btn-arrow">→</span></button>
+          <button class="btn-outline" onclick="document.getElementById('howItWorks').scrollIntoView({behavior:'smooth'})">How It Works</button>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><span class="stat-num" id="statProducts">16</span><span class="stat-label">Products</span></div>
+          <div class="stat-divider"></div>
+          <div class="stat"><span class="stat-num" id="statDeals">16</span><span class="stat-label">Live Deals</span></div>
+          <div class="stat-divider"></div>
+          <div class="stat"><span class="stat-num">Up to 35%</span><span class="stat-label">Max Discount</span></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="deal-card-float"><div class="dcf-product">🎧 Sony WH-1000XM5</div><div class="dcf-progress-wrap"><div class="dcf-progress-bar" style="width:70%"></div></div><div class="dcf-info">7 of 10 joined · 25% off</div></div>
+        <div class="deal-card-float deal-card-float2"><div class="dcf-product">⌚ Galaxy Watch 6</div><div class="dcf-progress-wrap"><div class="dcf-progress-bar" style="width:40%"></div></div><div class="dcf-info">8 of 20 joined · 30% off</div></div>
+        <div class="deal-card-float deal-card-float3"><div class="dcf-product">🎵 AirPods Pro</div><div class="dcf-progress-wrap"><div class="dcf-progress-bar" style="width:90%"></div></div><div class="dcf-info">9 of 10 joined · 15% off</div></div>
+      </div>
+    </section>
+ 
+    <section class="how-it-works" id="howItWorks">
+      <div class="section-container">
+        <div class="section-header"><span class="section-tag">Simple Process</span><h2 class="section-title">How CrowdCart Works</h2><p class="section-sub">Three easy steps to massive savings</p></div>
+        <div class="steps-grid">
+          <div class="step-card"><div class="step-num">01</div><div class="step-icon">🔍</div><h3>Find a Deal</h3><p>Browse products and find deals with group targets that match your needs.</p></div>
+          <div class="step-arrow">→</div>
+          <div class="step-card"><div class="step-num">02</div><div class="step-icon">🤝</div><h3>Join the Crowd</h3><p>Enter your email (unique per deal) and join. Share the deal to speed things up!</p></div>
+          <div class="step-arrow">→</div>
+          <div class="step-card"><div class="step-num">03</div><div class="step-icon">🎉</div><h3>Unlock Savings</h3><p>Once the target is met, the deal unlocks and everyone gets the discounted price.</p></div>
+        </div>
+      </div>
+    </section>
+ 
+    <section class="featured-section">
+      <div class="section-container">
+        <div class="section-header"><span class="section-tag">Live Now</span><h2 class="section-title">Featured Deals</h2><span class="section-cta" onclick="showPage('products')">View All →</span></div>
+        <div class="products-grid" id="featuredGrid">
+          <div class="loading-skeleton"></div><div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div><div class="loading-skeleton"></div>
+        </div>
+      </div>
+    </section>
+ 
+    <section class="categories-section">
+      <div class="section-container">
+        <div class="section-header"><span class="section-tag">Browse By</span><h2 class="section-title">Shop by Category</h2></div>
+        <div class="categories-grid" id="categoriesGrid"></div>
+      </div>
+    </section>
+  </div>
+ 
+  <!-- ══ PRODUCTS PAGE ══ -->
+  <div id="page-products" class="page">
+    <div class="page-header-bar">
+      <div class="section-container">
+        <h1 class="page-title">All Deals</h1>
+        <p class="page-subtitle">Join group deals and unlock massive discounts together</p>
+      </div>
+    </div>
+    <div class="section-container products-page-layout">
+      <aside class="filter-sidebar">
+        <div class="filter-block">
+          <h3 class="filter-heading">Categories</h3>
+          <div id="filterCategories" class="filter-list">
+            <button class="filter-btn active" onclick="filterByCategory('All',this)">All Products</button>
+          </div>
+        </div>
+        <div class="filter-block">
+          <h3 class="filter-heading">Deal Status</h3>
+          <div class="filter-list" id="statusFilters">
+            <button class="filter-btn active" onclick="filterByStatus('all',this)">All Deals</button>
+            <button class="filter-btn" onclick="filterByStatus('active',this)">🟢 Active</button>
+            <button class="filter-btn" onclick="filterByStatus('completed',this)">✅ Unlocked</button>
+          </div>
+        </div>
+        <div class="filter-block">
+          <h3 class="filter-heading">Sort By</h3>
+          <select class="filter-select" id="sortSelect" onchange="sortProducts(this.value)">
+            <option value="default">Default</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+            <option value="discount">Highest Discount</option>
+            <option value="progress">Most Progress</option>
+          </select>
+        </div>
+      </aside>
+      <div class="products-main">
+        <div class="products-toolbar">
+          <span id="productCount" class="product-count">Loading…</span>
+          <div class="view-toggle">
+            <button class="view-btn active" id="viewGrid" onclick="setView('grid')">⊞</button>
+            <button class="view-btn" id="viewList" onclick="setView('list')">☰</button>
+          </div>
+        </div>
+        <div class="products-grid" id="allProductsGrid"></div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- ══ DASHBOARD PAGE ══ -->
+  <div id="page-dashboard" class="page">
+    <div class="page-header-bar">
+      <div class="section-container">
+        <h1 class="page-title">My Deal Dashboard</h1>
+        <p class="page-subtitle">Track all the group deals you've joined</p>
+      </div>
+    </div>
+    <div class="section-container">
+      <div class="dashboard-lookup" id="dashLookup">
+        <div class="lookup-card">
+          <div class="lookup-icon">📧</div>
+          <h2>Enter your email to view your deals</h2>
+          <p>Your email is your unique identity across all deals</p>
+          <div class="lookup-form">
+            <input type="email" id="dashEmail" placeholder="your@email.com" class="dash-input" onkeydown="if(event.key==='Enter')loadDashboard()"/>
+            <button class="btn-primary" onclick="loadDashboard()">View My Deals</button>
+          </div>
+          <div id="dashError" class="dash-error"></div>
+        </div>
+      </div>
+      <div id="dashboardContent" class="dashboard-content" style="display:none">
+        <div class="dash-user-header">
+          <div class="dash-user-avatar" id="dashAvatar"></div>
+          <div><h2 id="dashUserName"></h2><p class="dash-user-email" id="dashUserEmail"></p></div>
+          <button class="btn-outline btn-sm" onclick="resetDashboard()">Switch Account</button>
+        </div>
+        <div class="dash-stats-row" id="dashStats"></div>
+        <h3 class="dash-section-title">Your Deals</h3>
+        <div class="dash-deals-grid" id="dashDealsGrid"></div>
+      </div>
+    </div>
+  </div>
+ 
+</div><!-- /app -->
+ 
+<!-- JOIN MODAL -->
+<div class="modal-overlay" id="joinModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-header">
+      <div class="modal-product-img" id="modalImg"></div>
+      <div>
+        <div class="modal-product-cat" id="modalCat"></div>
+        <h2 class="modal-product-name" id="modalName"></h2>
+        <div class="modal-pricing">
+          <span class="modal-deal-price" id="modalDealPrice"></span>
+          <span class="modal-orig-price" id="modalOrigPrice"></span>
+          <span class="modal-discount-badge" id="modalDiscount"></span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-progress-section">
+      <div class="modal-progress-label"><span>Group Progress</span><span id="modalProgressText"></span></div>
+      <div class="modal-progress-track"><div class="modal-progress-fill" id="modalProgressFill"></div></div>
+      <p class="modal-progress-hint" id="modalProgressHint"></p>
+    </div>
+    <div id="modalForm">
+      <h3 class="modal-form-title">Join this Deal</h3>
+      <div class="form-group">
+        <label>Your Name</label>
+        <input type="text" id="joinName" placeholder="Enter your full name" class="form-input" onkeydown="if(event.key==='Enter')submitJoin()"/>
+      </div>
+      <div class="form-group">
+        <label>Email Address <span class="required-note">*unique identifier per deal</span></label>
+        <input type="email" id="joinEmail" placeholder="your@email.com" class="form-input" onkeydown="if(event.key==='Enter')submitJoin()"/>
+        <p class="form-hint">One slot per deal per email. Same email can join multiple deals.</p>
+      </div>
+      <div id="joinError" class="join-error"></div>
+      <button class="btn-primary btn-full" onclick="submitJoin()" id="joinSubmitBtn">Join This Deal 🚀</button>
+    </div>
+    <div id="modalSuccess" style="display:none">
+      <div class="modal-success">
+        <div class="success-icon">🎉</div>
+        <h3>You're In!</h3>
+        <p id="successMessage"></p>
+        <div class="success-actions">
+          <button class="btn-primary" onclick="closeModal()">Continue Shopping</button>
+          <button class="btn-outline" onclick="showPage('dashboard');closeModal()">View My Deals</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<div class="toast" id="toast"></div>
+ 
+<footer class="footer">
+  <div class="footer-logo">⚡ CrowdCart</div>
+  <p class="footer-tagline">Group buying. Real savings. Guaranteed.</p>
+  <p class="footer-copy">© 2025 CrowdCart Offer Engine · Built with ❤️ for smart shoppers</p>
+</footer>
+ 
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CrowdCart — Embedded SQLite Backend + Frontend Logic
+   ═══════════════════════════════════════════════════════════ */
+ 
+// ── Global State ─────────────────────────────────────────────────────────────
+let DB = null;
+let allProducts = [];
+let filteredProducts = [];
+let currentCategory = 'All';
+let currentStatus = 'all';
+let currentSort = 'default';
+let currentView = 'grid';
+let currentDeal = null;
+let toastTimer = null;
+ 
+const EMOJI_MAP = {
+  headphone1:'🎧',headphone2:'🎧',headphone3:'🎧',
+  earpod1:'🎵',earpod2:'🎵',
+  watch1:'⌚',watch2:'⌚',watch3:'⌚',
+  cricket1:'🏏',cricket2:'🏏',
+  bottle1:'💧',bottle2:'💧',
+  dumbbell1:'🏋️',shoes1:'👟',badminton1:'🏸',protein1:'💪',
+};
+const CAT_EMOJI = {
+  'Headphones':'🎧','Earpods':'🎵','Smartwatches':'⌚',
+  'Cricket':'🏏','Gym Accessories':'🏋️','Sports Shoes':'👟','Sports':'🏸',
+};
+ 
+// ── UUID v4 ───────────────────────────────────────────────────────────────────
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0;
+    return (c==='x'?r:(r&0x3|0x8)).toString(16);
+  });
+}
+ 
+// ── DB Helpers ────────────────────────────────────────────────────────────────
+function dbRun(sql, params=[]) {
+  DB.run(sql, params);
+  saveDB();
+}
+function dbQuery(sql, params=[]) {
+  const stmt = DB.prepare(sql);
+  stmt.bind(params);
+  const rows = [];
+  while (stmt.step()) rows.push(stmt.getAsObject());
+  stmt.free();
+  return rows;
+}
+function dbOne(sql, params=[]) { return dbQuery(sql, params)[0] || null; }
+ 
+// ── Persist to localStorage ───────────────────────────────────────────────────
+function saveDB() {
+  try {
+    const data = DB.export();
+    const b64 = btoa(String.fromCharCode(...data));
+    localStorage.setItem('crowdcart_db', b64);
+  } catch(e) { /* quota — ignore */ }
+}
+function loadDBFromStorage() {
+  const b64 = localStorage.getItem('crowdcart_db');
+  if (!b64) return null;
+  try {
+    const bin = atob(b64);
+    return new Uint8Array(bin.split('').map(c=>c.charCodeAt(0)));
+  } catch(e) { return null; }
+}
+ 
+// ── Init DB ───────────────────────────────────────────────────────────────────
+async function initDB() {
+  const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}` });
+ 
+  const saved = loadDBFromStorage();
+  DB = saved ? new SQL.Database(saved) : new SQL.Database();
+ 
+  DB.run(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
+      description TEXT, image_url TEXT, original_price REAL NOT NULL,
+      rating REAL DEFAULT 4.0, review_count INTEGER DEFAULT 0,
+      badge TEXT, created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS deals (
+      id TEXT PRIMARY KEY, product_id TEXT NOT NULL, title TEXT NOT NULL,
+      target_users INTEGER NOT NULL, current_users INTEGER DEFAULT 0,
+      discount_percent REAL NOT NULL, deal_price REAL NOT NULL,
+      status TEXT DEFAULT 'active', ends_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY(product_id) REFERENCES products(id)
+    );
+    CREATE TABLE IF NOT EXISTS deal_participants (
+      id TEXT PRIMARY KEY, deal_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      joined_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY(deal_id) REFERENCES deals(id),
+      FOREIGN KEY(user_id) REFERENCES users(id),
+      UNIQUE(deal_id, user_id)
+    );
+  `);
+  saveDB();
+  seedData();
+  loadProducts();
+  document.getElementById('db-loading').style.display = 'none';
+}
+ 
+// ── Seed ──────────────────────────────────────────────────────────────────────
+function seedData() {
+  const cnt = dbOne('SELECT COUNT(*) as c FROM products');
+  if (cnt && cnt.c > 0) return;
+ 
+  const products = [
+    {id:uuid(),name:'Sony WH-1000XM5 Headphones',category:'Headphones',description:'Industry-leading noise cancellation, 30-hour battery, premium audio.',image_url:'headphone1',original_price:29999,rating:4.8,review_count:2341,badge:'Best Seller'},
+    {id:uuid(),name:'Boat Rockerz 550 Headphones',category:'Headphones',description:'Immersive surround sound, plush cushions, 20-hour playback.',image_url:'headphone2',original_price:3999,rating:4.3,review_count:5672,badge:'Popular'},
+    {id:uuid(),name:'Skullcandy Crusher Evo',category:'Headphones',description:'Personal Sound, adjustable Sensory Bass, 40-hour battery.',image_url:'headphone3',original_price:15999,rating:4.5,review_count:1890,badge:'Bass King'},
+    {id:uuid(),name:'Apple AirPods Pro (2nd Gen)',category:'Earpods',description:'H2 chip, Adaptive Transparency, Personalized Spatial Audio.',image_url:'earpod1',original_price:24900,rating:4.9,review_count:8901,badge:'Premium'},
+    {id:uuid(),name:'Boat Airdopes 141 TWS',category:'Earpods',description:'True wireless earbuds, 42-hour total playback, IPX4 rated.',image_url:'earpod2',original_price:1299,rating:4.1,review_count:12450,badge:'Budget Pick'},
+    {id:uuid(),name:'Samsung Galaxy Watch 6',category:'Smartwatches',description:'Advanced BioActive sensor, sleep coaching, sleek aluminium body.',image_url:'watch1',original_price:26999,rating:4.6,review_count:3210,badge:'New'},
+    {id:uuid(),name:'Noise ColorFit Pro 4',category:'Smartwatches',description:'AMOLED display, 100+ sport modes, SpO2 & stress monitoring.',image_url:'watch2',original_price:4999,rating:4.4,review_count:7823,badge:'Trending'},
+    {id:uuid(),name:'Realme Watch S Pro',category:'Smartwatches',description:'Stainless body, built-in GPS, 14-day battery, blood oxygen.',image_url:'watch3',original_price:8999,rating:4.3,review_count:4321,badge:'Value Pick'},
+    {id:uuid(),name:'SG Cricket Bat English Willow',category:'Cricket',description:'Premium English Willow Grade 3, perfect for professional play.',image_url:'cricket1',original_price:8499,rating:4.5,review_count:1203,badge:'Pro Grade'},
+    {id:uuid(),name:'Kookaburra Cricket Complete Kit',category:'Cricket',description:'Full kit with pads, gloves, helmet, bat & bag.',image_url:'cricket2',original_price:12999,rating:4.7,review_count:876,badge:'Complete Set'},
+    {id:uuid(),name:'Hydra Insulated Gym Bottle 1L',category:'Gym Accessories',description:'Double-wall vacuum insulation, cold 24h, hot 12h. BPA-free.',image_url:'bottle1',original_price:1499,rating:4.6,review_count:4532,badge:'Eco Pick'},
+    {id:uuid(),name:'Boldfit Gallon Bottle 2.2L',category:'Gym Accessories',description:'Motivational time markers, wide mouth, leak-proof lid.',image_url:'bottle2',original_price:699,rating:4.2,review_count:9871,badge:'Value'},
+    {id:uuid(),name:'Decathlon 10kg Dumbbell Set',category:'Gym Accessories',description:'Chrome hex dumbbells, anti-roll design, rubber coating.',image_url:'dumbbell1',original_price:3499,rating:4.8,review_count:2134,badge:'Best Seller'},
+    {id:uuid(),name:'ON Gold Standard Whey 2kg',category:'Gym Accessories',description:'24g protein/serving, 5.5g BCAAs, multiple flavours.',image_url:'protein1',original_price:5499,rating:4.7,review_count:15320,badge:'Top Rated'},
+    {id:uuid(),name:'Nike Air Zoom Pegasus 40',category:'Sports Shoes',description:'Responsive Zoom Air unit, engineered mesh upper.',image_url:'shoes1',original_price:11995,rating:4.7,review_count:6543,badge:'Premium'},
+    {id:uuid(),name:'Yonex Astrox Badminton Racket',category:'Sports',description:'Isometric head, graphite shaft, intermediate-pro level.',image_url:'badminton1',original_price:2499,rating:4.6,review_count:3421,badge:'Pro'},
+  ];
+ 
+  const dealConfigs = [
+    {target:10,discount:25,days:5},{target:20,discount:30,days:7},
+    {target:5,discount:15,days:3},{target:15,discount:20,days:6},
+    {target:25,discount:35,days:10},{target:8,discount:18,days:4},
+  ];
+ 
+  products.forEach((p,i) => {
+    DB.run(
+      `INSERT OR IGNORE INTO products(id,name,category,description,image_url,original_price,rating,review_count,badge) VALUES(?,?,?,?,?,?,?,?,?)`,
+      [p.id,p.name,p.category,p.description,p.image_url,p.original_price,p.rating,p.review_count,p.badge]
+    );
+    const cfg = dealConfigs[i % dealConfigs.length];
+    const dealPrice = Math.round(p.original_price * (1 - cfg.discount/100));
+    const endsAt = new Date(Date.now() + cfg.days*86400000).toISOString();
+    DB.run(
+      `INSERT OR IGNORE INTO deals(id,product_id,title,target_users,discount_percent,deal_price,status,ends_at) VALUES(?,?,?,?,?,?,?,?)`,
+      [uuid(),p.id,`Group Deal: ${p.name}`,cfg.target,cfg.discount,dealPrice,'active',endsAt]
+    );
+  });
+  saveDB();
+}
+ 
+// ── Load Products (join with deals) ──────────────────────────────────────────
+function loadProducts() {
+  allProducts = dbQuery(`
+    SELECT p.*, d.id as deal_id, d.target_users, d.current_users,
+           d.discount_percent, d.deal_price, d.status, d.ends_at
+    FROM products p
+    LEFT JOIN deals d ON d.product_id = p.id AND d.status IN ('active','completed')
+    ORDER BY p.rowid
+  `);
+  filteredProducts = [...allProducts];
+  renderFeaturedDeals();
+  renderCategoryStrip();
+  buildCategoryFilter();
+  document.getElementById('statProducts').textContent = allProducts.length;
+  document.getElementById('statDeals').textContent = allProducts.filter(p=>p.deal_id&&p.status==='active').length;
+}
+ 
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-link').forEach(l=>l.classList.toggle('active',l.dataset.page===name));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if (name==='products') renderAllProducts();
+}
+ 
+// ── Render Featured (home, first 8) ──────────────────────────────────────────
+function renderFeaturedDeals() {
+  const grid = document.getElementById('featuredGrid');
+  if (!grid) return;
+  const items = allProducts.filter(p=>p.deal_id).slice(0,8);
+  grid.innerHTML = items.map(p=>productCardHTML(p,'grid')).join('');
+  animateBars(grid);
+}
+ 
+// ── Render All Products Page ──────────────────────────────────────────────────
+function renderAllProducts() {
+  applyFiltersAndSort();
+  const grid = document.getElementById('allProductsGrid');
+  if (!grid) return;
+  if (!filteredProducts.length) {
+    grid.innerHTML = `<div class="dash-empty"><div class="empty-icon">🔍</div><p>No products found. Try a different filter.</p></div>`;
+    document.getElementById('productCount').textContent = '0 products';
+    return;
+  }
+  grid.className = 'products-grid'+(currentView==='list'?' list-view':'');
+  grid.innerHTML = filteredProducts.map(p=>productCardHTML(p,currentView)).join('');
+  document.getElementById('productCount').textContent = `${filteredProducts.length} product${filteredProducts.length!==1?'s':''}`;
+  animateBars(grid);
+}
+ 
+// ── Product Card HTML ─────────────────────────────────────────────────────────
+function productCardHTML(p, view='grid') {
+  const emoji = EMOJI_MAP[p.image_url]||'📦';
+  const bgCls = 'bg-'+(p.image_url||'headphone1');
+  const pct = p.target_users ? Math.min(100,Math.round(p.current_users/p.target_users*100)) : 0;
+  const complete = p.current_users >= p.target_users;
+  const dp = p.deal_price ? fmtPrice(p.deal_price) : fmtPrice(p.original_price);
+  const op = fmtPrice(p.original_price);
+  const rem = p.target_users - p.current_users;
+  const listCls = view==='list' ? 'style="display:flex;gap:20px;align-items:center;flex:1"' : '';
+ 
+  return `<div class="product-card" onclick="openModal('${p.deal_id}','${p.id}')">
+    <div class="card-image ${bgCls}">${emoji}
+      ${p.badge?`<div class="card-badge">${p.badge}</div>`:''}
+      ${p.discount_percent?`<div class="card-discount-badge">-${Math.round(p.discount_percent)}%</div>`:''}
+    </div>
+    <div class="card-body">
+      <div ${listCls}>
+        <div style="${view==='list'?'flex:1':''}">
+          <div class="card-category">${p.category}</div>
+          <div class="card-name">${p.name}</div>
+          <div class="card-rating">
+            <span class="stars">${stars(p.rating||4)}</span>
+            <span class="rating-num">${(p.rating||4).toFixed(1)}</span>
+            <span class="review-count">(${(p.review_count||0).toLocaleString('en-IN')})</span>
+          </div>
+          <div class="card-pricing">
+            <span class="deal-price">${dp}</span>
+            ${p.deal_price&&p.deal_price<p.original_price?`<span class="orig-price">${op}</span>`:''}
+          </div>
+          ${p.deal_id?`<div class="progress-section">
+            <div class="progress-label"><span>Group Progress</span><span class="progress-count">${p.current_users}/${p.target_users}</span></div>
+            <div class="progress-track"><div class="progress-fill${complete?' complete':''}" data-w="${pct}" style="width:0%"></div></div>
+          </div>`:''}
+        </div>
+        <div class="card-footer" style="${view==='list'?'flex-direction:column;min-width:130px':''}">
+          ${p.deal_id?`
+            <button class="btn-join${complete?' completed':''}" onclick="event.stopPropagation();openModal('${p.deal_id}','${p.id}')">
+              ${complete?'✅ Unlocked':'🤝 Join Deal'}
+            </button>
+            ${!complete?`<div class="deal-target">Need ${rem} more</div>`:''}
+          `:'<button class="btn-join">View</button>'}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+ 
+function animateBars(container) {
+  setTimeout(()=>{
+    container.querySelectorAll('.progress-fill[data-w]').forEach(el=>{
+      el.style.width=el.dataset.w+'%';
+    });
+  },80);
+}
+ 
+// ── Category strip ────────────────────────────────────────────────────────────
+function renderCategoryStrip() {
+  const grid = document.getElementById('categoriesGrid');
+  if (!grid) return;
+  const counts = {};
+  allProducts.forEach(p=>{ counts[p.category]=(counts[p.category]||0)+1; });
+  grid.innerHTML = Object.entries(counts).map(([cat,n])=>`
+    <div class="category-card" onclick="filterAndGo('${cat}')">
+      <div class="cat-emoji">${CAT_EMOJI[cat]||'📦'}</div>
+      <div class="cat-name">${cat}</div>
+      <div class="cat-count">${n} product${n!==1?'s':''}</div>
+    </div>`).join('');
+}
+ 
+function filterAndGo(cat) {
+  currentCategory=cat;
+  showPage('products');
+  document.querySelectorAll('#filterCategories .filter-btn').forEach(b=>{
+    b.classList.toggle('active', b.textContent.trim()===`${CAT_EMOJI[cat]||'📦'} ${cat}` || (cat==='All'&&b.textContent==='All Products'));
+  });
+}
+ 
+function buildCategoryFilter() {
+  const cats = [...new Set(allProducts.map(p=>p.category))].sort();
+  const box = document.getElementById('filterCategories');
+  box.innerHTML = `<button class="filter-btn active" onclick="filterByCategory('All',this)">All Products</button>`;
+  cats.forEach(cat=>{
+    const b=document.createElement('button');
+    b.className='filter-btn';
+    b.textContent=`${CAT_EMOJI[cat]||'📦'} ${cat}`;
+    b.onclick=()=>filterByCategory(cat,b);
+    box.appendChild(b);
+  });
+}
+ 
+// ── Filters ───────────────────────────────────────────────────────────────────
+function filterByCategory(cat, btn) {
+  currentCategory=cat;
+  if(btn){
+    document.querySelectorAll('#filterCategories .filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderAllProducts();
+}
+function filterByStatus(s, btn) {
+  currentStatus=s;
+  document.querySelectorAll('#statusFilters .filter-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderAllProducts();
+}
+function sortProducts(v) { currentSort=v; renderAllProducts(); }
+function setView(v) {
+  currentView=v;
+  document.getElementById('viewGrid').classList.toggle('active',v==='grid');
+  document.getElementById('viewList').classList.toggle('active',v==='list');
+  renderAllProducts();
+}
+function handleSearch(q) {
+  if(document.getElementById('page-products').classList.contains('active')) renderAllProducts();
+  else if(q.length>1) showPage('products');
+}
+function applyFiltersAndSort() {
+  let list=[...allProducts];
+  if(currentCategory&&currentCategory!=='All') list=list.filter(p=>p.category===currentCategory);
+  if(currentStatus==='active') list=list.filter(p=>p.status==='active'&&p.current_users<p.target_users);
+  else if(currentStatus==='completed') list=list.filter(p=>p.current_users>=p.target_users);
+  const q=document.getElementById('searchInput')?.value.toLowerCase().trim();
+  if(q) list=list.filter(p=>p.name.toLowerCase().includes(q)||p.category.toLowerCase().includes(q));
+  switch(currentSort){
+    case 'price-low': list.sort((a,b)=>(a.deal_price||a.original_price)-(b.deal_price||b.original_price)); break;
+    case 'price-high': list.sort((a,b)=>(b.deal_price||b.original_price)-(a.deal_price||a.original_price)); break;
+    case 'discount': list.sort((a,b)=>(b.discount_percent||0)-(a.discount_percent||0)); break;
+    case 'progress': list.sort((a,b)=>{
+      const pa=a.target_users?a.current_users/a.target_users:0;
+      const pb=b.target_users?b.current_users/b.target_users:0;
+      return pb-pa;
+    }); break;
+  }
+  filteredProducts=list;
+}
+ 
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(dealId, productId) {
+  if(!dealId){ showToast('No active deal','error'); return; }
+  currentDeal={dealId,productId};
+ 
+  document.getElementById('modalForm').style.display='block';
+  document.getElementById('modalSuccess').style.display='none';
+  document.getElementById('joinError').style.display='none';
+  document.getElementById('joinError').textContent='';
+  document.getElementById('joinName').value=localStorage.getItem('crowdcart_name')||'';
+  document.getElementById('joinEmail').value=localStorage.getItem('crowdcart_email')||'';
+  document.getElementById('joinSubmitBtn').disabled=false;
+  document.getElementById('joinSubmitBtn').textContent='Join This Deal 🚀';
+ 
+  const p=allProducts.find(x=>x.id===productId);
+  if(!p) return;
+ 
+  const emoji=EMOJI_MAP[p.image_url]||'📦';
+  document.getElementById('modalImg').textContent=emoji;
+  document.getElementById('modalImg').className='modal-product-img bg-'+(p.image_url||'headphone1');
+  document.getElementById('modalCat').textContent=p.category;
+  document.getElementById('modalName').textContent=p.name;
+  document.getElementById('modalDealPrice').textContent=fmtPrice(p.deal_price);
+  document.getElementById('modalOrigPrice').textContent=fmtPrice(p.original_price);
+  document.getElementById('modalDiscount').textContent=`-${Math.round(p.discount_percent)}% OFF`;
+ 
+  const pct=Math.min(100,Math.round(p.current_users/p.target_users*100));
+  const rem=p.target_users-p.current_users;
+  document.getElementById('modalProgressText').textContent=`${p.current_users} / ${p.target_users} joined`;
+  const fill=document.getElementById('modalProgressFill');
+  fill.style.width='0%';
+  fill.className='modal-progress-fill'+(p.current_users>=p.target_users?' complete':'');
+  setTimeout(()=>fill.style.width=pct+'%',80);
+  document.getElementById('modalProgressHint').textContent=p.current_users>=p.target_users
+    ?'🎉 Target reached! Deal unlocked for all joiners.'
+    :`Only ${rem} more ${rem===1?'person':'people'} needed to unlock!`;
+ 
+  document.getElementById('joinModal').classList.add('active');
+  document.body.style.overflow='hidden';
+}
+function closeModal() {
+  document.getElementById('joinModal').classList.remove('active');
+  document.body.style.overflow='';
+  currentDeal=null;
+}
+ 
+function submitJoin() {
+  if(!currentDeal) return;
+  const name=document.getElementById('joinName').value.trim();
+  const email=document.getElementById('joinEmail').value.trim().toLowerCase();
+  const errEl=document.getElementById('joinError');
+  errEl.style.display='none';
+ 
+  if(!name) return showJoinErr('Please enter your name.');
+  if(!email) return showJoinErr('Please enter your email address.');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showJoinErr('Please enter a valid email address.');
+ 
+  const btn=document.getElementById('joinSubmitBtn');
+  btn.disabled=true; btn.textContent='Joining…';
+ 
+  try {
+    // Get or create user
+    let user=dbOne('SELECT * FROM users WHERE email=?',[email]);
+    if(!user){
+      const uid=uuid();
+      dbRun('INSERT INTO users(id,email,name) VALUES(?,?,?)',[uid,email,name]);
+      user=dbOne('SELECT * FROM users WHERE id=?',[uid]);
+    }
+ 
+    // Check deal
+    const deal=dbOne("SELECT * FROM deals WHERE id=? AND status='active'",[currentDeal.dealId]);
+    if(!deal){ showJoinErr('Deal no longer active.'); btn.disabled=false; btn.textContent='Join This Deal 🚀'; return; }
+ 
+    // Check duplicate
+    const existing=dbOne('SELECT * FROM deal_participants WHERE deal_id=? AND user_id=?',[currentDeal.dealId,user.id]);
+    if(existing){ showJoinErr('You have already joined this deal with this email.'); btn.disabled=false; btn.textContent='Join This Deal 🚀'; return; }
+ 
+    // Insert participant
+    dbRun('INSERT INTO deal_participants(id,deal_id,user_id) VALUES(?,?,?)',[uuid(),currentDeal.dealId,user.id]);
+    dbRun('UPDATE deals SET current_users=current_users+1 WHERE id=?',[currentDeal.dealId]);
+ 
+    // Check if target reached
+    const updated=dbOne('SELECT * FROM deals WHERE id=?',[currentDeal.dealId]);
+    if(updated.current_users>=updated.target_users){
+      dbRun("UPDATE deals SET status='completed' WHERE id=?",[currentDeal.dealId]);
+      updated.status='completed';
+    }
+ 
+    // Save to localStorage
+    localStorage.setItem('crowdcart_email',email);
+    localStorage.setItem('crowdcart_name',name);
+ 
+    // Update allProducts
+    const idx=allProducts.findIndex(p=>p.deal_id===currentDeal.dealId);
+    if(idx!==-1){
+      allProducts[idx].current_users=updated.current_users;
+      allProducts[idx].status=updated.status;
+    }
+ 
+    // Show success
+    document.getElementById('modalForm').style.display='none';
+    document.getElementById('modalSuccess').style.display='block';
+    const p=allProducts.find(x=>x.deal_id===currentDeal.dealId);
+    const unlocked=updated.current_users>=updated.target_users;
+    document.getElementById('successMessage').innerHTML=unlocked
+      ?`🎉 The deal is <strong>UNLOCKED</strong>! All ${updated.current_users} members get the deal price of <strong>${fmtPrice(p?.deal_price)}</strong>!`
+      :`You're joiner #${updated.current_users} of ${updated.target_users}. Only ${updated.target_users-updated.current_users} more needed to unlock! Track progress in your dashboard.`;
+ 
+    renderFeaturedDeals();
+    if(document.getElementById('page-products').classList.contains('active')) renderAllProducts();
+    showToast('Successfully joined the deal!','success');
+  } catch(e) {
+    btn.disabled=false; btn.textContent='Join This Deal 🚀';
+    showJoinErr('Something went wrong. Please try again.');
+    console.error(e);
+  }
+}
+ 
+function showJoinErr(msg) {
+  const el=document.getElementById('joinError');
+  el.textContent=msg; el.style.display='block';
+}
+ 
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+function loadDashboard() {
+  const email=document.getElementById('dashEmail').value.trim().toLowerCase();
+  const errEl=document.getElementById('dashError');
+  errEl.textContent='';
+  if(!email){ errEl.textContent='Please enter your email address.'; return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ errEl.textContent='Please enter a valid email.'; return; }
+ 
+  const user=dbOne('SELECT * FROM users WHERE email=?',[email]);
+  if(!user){ errEl.textContent='No account found with this email. Join a deal first!'; return; }
+ 
+  const deals=dbQuery(`
+    SELECT d.*, p.name as product_name, p.category, p.image_url,
+           p.original_price, p.rating, p.review_count, dp.joined_at
+    FROM deal_participants dp
+    JOIN deals d ON d.id=dp.deal_id
+    JOIN products p ON p.id=d.product_id
+    WHERE dp.user_id=?
+    ORDER BY dp.joined_at DESC
+  `,[user.id]);
+ 
+  renderDashboard(user,deals);
+}
+ 
+function renderDashboard(user, deals) {
+  document.getElementById('dashboardContent').style.display='block';
+  document.getElementById('dashLookup').style.display='none';
+ 
+  document.getElementById('dashAvatar').textContent=user.name.charAt(0).toUpperCase();
+  document.getElementById('dashUserName').textContent=user.name;
+  document.getElementById('dashUserEmail').textContent=user.email;
+ 
+  const unlocked=deals.filter(d=>d.current_users>=d.target_users).length;
+  const active=deals.filter(d=>d.status==='active'&&d.current_users<d.target_users).length;
+  const saved=deals.reduce((s,d)=>s+(d.original_price-d.deal_price),0);
+ 
+  document.getElementById('dashStats').innerHTML=`
+    <div class="dash-stat-card"><div class="dash-stat-label">Total Deals Joined</div><div class="dash-stat-val">${deals.length}</div><div class="dash-stat-sub">across all categories</div></div>
+    <div class="dash-stat-card"><div class="dash-stat-label">Deals Unlocked</div><div class="dash-stat-val" style="color:var(--green)">${unlocked}</div><div class="dash-stat-sub">target reached</div></div>
+    <div class="dash-stat-card"><div class="dash-stat-label">Active Deals</div><div class="dash-stat-val" style="color:var(--yellow)">${active}</div><div class="dash-stat-sub">waiting for crowd</div></div>
+    <div class="dash-stat-card"><div class="dash-stat-label">Potential Savings</div><div class="dash-stat-val" style="color:var(--accent)">${fmtPrice(saved)}</div><div class="dash-stat-sub">on all joined deals</div></div>`;
+ 
+  const grid=document.getElementById('dashDealsGrid');
+  if(!deals.length){
+    grid.innerHTML=`<div class="dash-empty"><div class="empty-icon">🛒</div><p>You haven't joined any deals yet.</p><br/><button class="btn-primary" onclick="showPage('products')">Browse Deals</button></div>`;
+    return;
+  }
+  grid.innerHTML=deals.map(d=>{
+    const emoji=EMOJI_MAP[d.image_url]||'📦';
+    const bg='bg-'+(d.image_url||'headphone1');
+    const unlocked=d.current_users>=d.target_users;
+    const pct=Math.min(100,Math.round(d.current_users/d.target_users*100));
+    const joinDate=new Date(d.joined_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+    return `<div class="dash-deal-card${unlocked?' unlocked':''}">
+      <div class="ddc-header">
+        <div class="ddc-img ${bg}">${emoji}</div>
+        <div><div class="ddc-cat">${d.category}</div><div class="ddc-name">${d.product_name}</div><div class="ddc-joined">Joined ${joinDate}</div></div>
+      </div>
+      <div class="ddc-pricing">
+        <span class="ddc-deal-price">${fmtPrice(d.deal_price)}</span>
+        <span class="ddc-orig">${fmtPrice(d.original_price)}</span>
+        <span class="ddc-discount">-${Math.round(d.discount_percent)}%</span>
+      </div>
+      <div class="ddc-progress">
+        <div class="ddc-progress-label"><span>${d.current_users} of ${d.target_users} joined</span><span>${pct}%</span></div>
+        <div class="ddc-progress-track"><div class="ddc-progress-fill${unlocked?' complete':''}" style="width:${pct}%"></div></div>
+      </div>
+      <div class="ddc-status ${unlocked?'unlocked':'active'}">${unlocked?'✅ Deal Unlocked — Enjoy your discount!':'⏳ Waiting for more joiners…'}</div>
+    </div>`;
+  }).join('');
+}
+ 
+function resetDashboard() {
+  document.getElementById('dashboardContent').style.display='none';
+  document.getElementById('dashLookup').style.display='flex';
+  document.getElementById('dashEmail').value='';
+  document.getElementById('dashError').textContent='';
+}
+ 
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function fmtPrice(v) {
+  if(v==null) return '—';
+  return '₹'+Number(v).toLocaleString('en-IN');
+}
+function stars(r) {
+  const f=Math.floor(r), h=r%1>=.5;
+  let s='';
+  for(let i=0;i<f;i++) s+='★';
+  if(h) s+='☆';
+  while(s.length<5) s+='☆';
+  return s;
+}
+function showToast(msg,type='') {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast show '+type;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.className='toast',3500);
+}
+ 
+// ── Key listeners ─────────────────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').style.boxShadow=
+    window.scrollY>20?'0 4px 30px rgba(0,0,0,.5)':'none';
+});
+ 
+// Pre-fill dashboard email
+window.addEventListener('load',()=>{
+  const s=localStorage.getItem('crowdcart_email');
+  if(s){ const di=document.getElementById('dashEmail'); if(di) di.value=s; }
+});
+ 
+// ── Boot ──────────────────────────────────────────────────────────────────────
+initDB().catch(e=>{ console.error(e); document.getElementById('db-loading').innerHTML='<p style="color:red">Failed to load database. Please refresh.</p>'; });
+</script>
+</body>
+</html>
